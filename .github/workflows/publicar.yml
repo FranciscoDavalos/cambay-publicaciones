@@ -1,0 +1,49 @@
+name: Publicar en Instagram
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"        # cada 15 minutos (hora UTC; el calendario usa hora de Buenos Aires)
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "prueba = revisa todo sin publicar · publicar = publica lo que toca ahora"
+        required: true
+        default: prueba
+        type: choice
+        options: [prueba, publicar]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicador
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: publicador/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -q -r publicador/requirements.txt
+
+      - name: Configurar git
+        run: |
+          git config user.name "publicador-cambay"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Publicar
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          MODO: ${{ github.event_name == 'workflow_dispatch' && inputs.modo || 'publicar' }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: python publicador/publicar.py
